@@ -430,11 +430,14 @@ cell AMX_NATIVE_CALL ColAndreasNatives::CA_RemoveBuilding(AMX *amx, cell *params
 		collisionWorld->removedManager->addBuilding(tmp);
 		return 1;
 	}
-	else
-	{
-		logprintf("ERROR: CA_RemoveBuilding : Map has already been initialized. Use this before CA_Init.");
-	}
-	return 0;
+	// After CA_Init: remove the already-created collision of matching GTA map objects
+	removeBuildingData tmp;
+	tmp.r_Model = static_cast<int16_t>(params[1]);
+	tmp.r_X = amx_ctof(params[2]);
+	tmp.r_Y = amx_ctof(params[3]);
+	tmp.r_Z = amx_ctof(params[4]);
+	tmp.r_Radius = amx_ctof(params[5]);
+	return collisionWorld->removedManager->removeBuildingLive(tmp);
 }
 
 cell AMX_NATIVE_CALL ColAndreasNatives::CA_RestoreBuilding(AMX *amx, cell *params)

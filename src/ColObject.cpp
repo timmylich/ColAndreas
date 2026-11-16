@@ -320,8 +320,34 @@ int ObjectManager::getBoundingBox(int32_t modelid, btVector3& min, btVector3& ma
 }
 
 
+// GTA map objects created by InitCollisionMap - kept so CA_RemoveBuilding can work after CA_Init
+static std::vector<std::pair<ColAndreasMapObject*, ItemPlacementstructure*>> InitMapObjects;
+
 RemovedBuildingManager::RemovedBuildingManager()
 {
+}
+
+int RemovedBuildingManager::removeBuildingLive(removeBuildingData removeData)
+{
+	int removed = 0;
+	btVector3 center = btVector3(btScalar(removeData.r_X), btScalar(removeData.r_Y), btScalar(removeData.r_Z));
+	for (size_t i = 0; i < InitMapObjects.size(); i++)
+	{
+		ColAndreasMapObject* object = InitMapObjects[i].first;
+		ItemPlacementstructure* placement = InitMapObjects[i].second;
+		if (object == nullptr) continue;
+		if (removeData.r_Model != -1 && removeData.r_Model != placement->Modelid) continue;
+
+		btVector3 position = btVector3(btScalar(placement->Position.x), btScalar(placement->Position.y), btScalar(placement->Position.z));
+		if (btDistance(center, position) > btScalar(removeData.r_Radius)) continue;
+
+		delete object; // removes the rigid body from the world
+		InitMapObjects[i].first = nullptr;
+		RemovedGameObjects.push_back(placement); // CA_RestoreBuilding can bring it back
+		removed++;
+	}
+	addBuilding(removeData);
+	return removed;
 }
 
 bool RemovedBuildingManager::isRemoved(int16_t model, Vector position)
@@ -398,6 +424,7 @@ void InitCollisionMap(btDynamicsWorld* collisionWorld, RemovedBuildingManager* r
 
 			ColAndreasMapObject* tmpObject;
 			tmpObject = new ColAndreasMapObject(ModelPlacements[i].Modelid, btQuaternion(ModelPlacements[i].Rotation.x, ModelPlacements[i].Rotation.y, ModelPlacements[i].Rotation.z, ModelPlacements[i].Rotation.w), btVector3(ModelPlacements[i].Position.x, ModelPlacements[i].Position.y, ModelPlacements[i].Position.z), collisionWorld);
+			InitMapObjects.push_back(std::make_pair(tmpObject, new ItemPlacementstructure(ModelPlacements[i])));
 
 		}
 		else {

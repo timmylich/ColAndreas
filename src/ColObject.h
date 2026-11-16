@@ -113,6 +113,8 @@ public:
 	bool isRemoved(int16_t model, Vector position);
 	void addBuilding(removeBuildingData removeData);
 	void restoreBuilding(removeBuildingData targetData);
+	// After CA_Init: removes already-created GTA map objects in range, returns how many were removed
+	int removeBuildingLive(removeBuildingData removeData);
 private:
 	std::vector <removeBuildingData> removedBuildings;
 };
