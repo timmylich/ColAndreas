@@ -320,8 +320,16 @@ int ObjectManager::getBoundingBox(int32_t modelid, btVector3& min, btVector3& ma
 }
 
 
-// GTA map objects created by InitCollisionMap - kept so CA_RemoveBuilding can work after CA_Init
+// GTA map objects that exist in the world, so CA_RemoveBuilding can work after CA_Init
 static std::vector<std::pair<ColAndreasMapObject*, ItemPlacementstructure*>> InitMapObjects;
+static btDynamicsWorld* InitMapWorld;
+
+static void addInitMapObject(ItemPlacementstructure* placement)
+{
+	btQuaternion rotation(placement->Rotation.x, placement->Rotation.y, placement->Rotation.z, placement->Rotation.w);
+	btVector3 position(placement->Position.x, placement->Position.y, placement->Position.z);
+	InitMapObjects.push_back(std::make_pair(new ColAndreasMapObject(placement->Modelid, rotation, position, InitMapWorld), placement));
+}
 
 RemovedBuildingManager::RemovedBuildingManager()
 {
@@ -331,22 +339,24 @@ int RemovedBuildingManager::removeBuildingLive(removeBuildingData removeData)
 {
 	int removed = 0;
 	btVector3 center = btVector3(btScalar(removeData.r_X), btScalar(removeData.r_Y), btScalar(removeData.r_Z));
-	for (size_t i = 0; i < InitMapObjects.size(); i++)
+	for (size_t i = 0; i < InitMapObjects.size();)
 	{
-		ColAndreasMapObject* object = InitMapObjects[i].first;
 		ItemPlacementstructure* placement = InitMapObjects[i].second;
-		if (object == nullptr) continue;
-		if (removeData.r_Model != -1 && removeData.r_Model != placement->Modelid) continue;
-
 		btVector3 position = btVector3(btScalar(placement->Position.x), btScalar(placement->Position.y), btScalar(placement->Position.z));
-		if (btDistance(center, position) > btScalar(removeData.r_Radius)) continue;
 
-		delete object; // removes the rigid body from the world
-		InitMapObjects[i].first = nullptr;
+		if ((removeData.r_Model != -1 && removeData.r_Model != placement->Modelid)
+			|| btDistance(center, position) > btScalar(removeData.r_Radius))
+		{
+			i++;
+			continue;
+		}
+
+		delete InitMapObjects[i].first; // removes the rigid body from the world
 		RemovedGameObjects.push_back(placement); // CA_RestoreBuilding can bring it back
+		InitMapObjects[i] = InitMapObjects.back();
+		InitMapObjects.pop_back();
 		removed++;
 	}
-	addBuilding(removeData);
 	return removed;
 }
 
@@ -370,28 +380,22 @@ bool RemovedBuildingManager::isRemoved(int16_t model, Vector position)
 
 void RemovedBuildingManager::restoreBuilding(removeBuildingData targetData)
 {
-	for (uint16_t i = 0; i < RemovedGameObjects.size(); i++)
+	btVector3 center = btVector3(btScalar(targetData.r_X), btScalar(targetData.r_Y), btScalar(targetData.r_Z));
+	for (size_t i = 0; i < RemovedGameObjects.size();)
 	{
-		if (RemovedGameObjects[i] != nullptr)
+		ItemPlacementstructure* placement = RemovedGameObjects[i];
+		btVector3 position = btVector3(btScalar(placement->Position.x), btScalar(placement->Position.y), btScalar(placement->Position.z));
+
+		if ((targetData.r_Model != -1 && targetData.r_Model != placement->Modelid)
+			|| btDistance(center, position) > btScalar(targetData.r_Radius)
+			|| ModelRef[placement->Modelid] == 65535)
 		{
-			if ((targetData.r_Model == RemovedGameObjects[i]->Modelid || targetData.r_Model == -1))
-			{
-				btScalar dist = btDistance(btVector3(btScalar(targetData.r_X), btScalar(targetData.r_Y), btScalar(targetData.r_Z)),
-					btVector3(btScalar(RemovedGameObjects[i]->Position.x), btScalar(RemovedGameObjects[i]->Position.y), btScalar(RemovedGameObjects[i]->Position.z)));
-
-				if (dist <= btScalar(targetData.r_Radius))
-				{
-					uint16_t index = ModelRef[RemovedGameObjects[i]->Modelid];
-					if (index == 65535) continue;
-
-					collisionWorld->createColAndreasMapObject(0, RemovedGameObjects[i]->Modelid,
-						btQuaternion(RemovedGameObjects[i]->Rotation.x, RemovedGameObjects[i]->Rotation.y, RemovedGameObjects[i]->Rotation.z, RemovedGameObjects[i]->Rotation.w),
-						btVector3(RemovedGameObjects[i]->Position.x, RemovedGameObjects[i]->Position.y, RemovedGameObjects[i]->Position.z));
-
-					RemovedGameObjects[i] = nullptr;
-				}
-			}
+			i++;
+			continue;
 		}
+
+		addInitMapObject(placement);
+		RemovedGameObjects.erase(RemovedGameObjects.begin() + i);
 	}
 }
 
@@ -402,6 +406,7 @@ void RemovedBuildingManager::addBuilding(removeBuildingData removeData)
 
 void InitCollisionMap(btDynamicsWorld* collisionWorld, RemovedBuildingManager* removedManager)
 {
+	InitMapWorld = collisionWorld;
 	for (uint16_t i = 0; i < IPLCount; i++)
 	{
 		if (ModelPlacements[i].Modelid > 19999)
@@ -422,10 +427,7 @@ void InitCollisionMap(btDynamicsWorld* collisionWorld, RemovedBuildingManager* r
 			// Continue if model has no collision
 			if (index == 65535) continue;
 
-			ColAndreasMapObject* tmpObject;
-			tmpObject = new ColAndreasMapObject(ModelPlacements[i].Modelid, btQuaternion(ModelPlacements[i].Rotation.x, ModelPlacements[i].Rotation.y, ModelPlacements[i].Rotation.z, ModelPlacements[i].Rotation.w), btVector3(ModelPlacements[i].Position.x, ModelPlacements[i].Position.y, ModelPlacements[i].Position.z), collisionWorld);
-			InitMapObjects.push_back(std::make_pair(tmpObject, new ItemPlacementstructure(ModelPlacements[i])));
-
+			addInitMapObject(new ItemPlacementstructure(ModelPlacements[i]));
 		}
 		else {
 			RemovedGameObjects.push_back(new ItemPlacementstructure(ModelPlacements[i]));

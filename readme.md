@@ -1,5 +1,18 @@
 # ColAndreas
 
+## About this fork
+
+Fork of [Pottus/ColAndreas](https://github.com/Pottus/ColAndreas) with two changes:
+
+- `CA_RemoveBuilding` also works after `CA_Init` and returns the number of removed objects. `CA_RestoreBuilding` brings them back.
+- `build-docker.sh` builds the Linux and Windows plugins in Docker with Bullet linked statically:
+
+```sh
+docker run --rm -v "$PWD:/src" i386/debian:bookworm sh /src/build-docker.sh
+```
+
+## About the plugin
+
 [New thread](https://www.burgershot.gg/showthread.php?tid=175), since the previous thread was deleted by your king. 
 
 ColAndreas is a plugin for SA-MP which creates a simulation of the San Andreas world. Using the [Bullet Physics library](http://bulletphysics.org/), ColAndreas

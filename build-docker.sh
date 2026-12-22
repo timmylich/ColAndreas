@@ -1,6 +1,7 @@
 #!/bin/sh
-# Сборка ColAndreas (Linux .so статически с Bullet + Windows .dll через mingw) в контейнере i386/debian.
-# docker run --rm -v D:/Dev/colandreas:/src i386/debian:bookworm sh /src/build-docker.sh
+# Builds ColAndreas.so (Linux, static Bullet) and ColAndreas.dll (Windows, mingw) into ./out.
+# Run from the repository root:
+#   docker run --rm -v "$PWD:/src" i386/debian:bookworm sh /src/build-docker.sh
 set -e
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends cmake make g++ git ca-certificates g++-mingw-w64-i686 >/dev/null

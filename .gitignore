@@ -1,6 +1,7 @@
 # Build files
 build/
 output/
+out/
 
 # Windows image file caches
 Thumbs.db
